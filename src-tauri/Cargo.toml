@@ -1,6 +1,6 @@
 [package]
 name = "handoff"
-version = "0.1.0"
+version = "0.2.0"
 description = "Pick a session from any coding-agent harness and continue it in another."
 authors = ["Handoff"]
 license = "MIT"
