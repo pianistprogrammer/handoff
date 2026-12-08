@@ -25,6 +25,14 @@ impl Ctx {
         Ctx { paths: Paths::from_env(), path_env: login_path() }
     }
 
+    /// Same login PATH, different data folders (after the user changes settings).
+    pub fn with_settings(&self, settings: &crate::settings::Settings) -> Ctx {
+        Ctx {
+            paths: Paths::resolve_with(settings, &crate::paths::process_env),
+            path_env: self.path_env.clone(),
+        }
+    }
+
     pub fn bin(&self, h: Harness) -> Result<PathBuf, String> {
         find_in_path(h.binary(), &self.path_env)
             .ok_or_else(|| format!("{} CLI (`{}`) was not found on your PATH", h.name(), h.binary()))

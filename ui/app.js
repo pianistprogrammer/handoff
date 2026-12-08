@@ -229,6 +229,120 @@ async function removeSelected() {
 }
 $("delete").addEventListener("click", removeSelected);
 
+/* ---------- settings ---------- */
+const sm = { view: null, rows: {}, checkTimers: {} };
+
+function sourceTag(info) {
+  if (info.source === "custom") return `<span class="tag custom">Custom</span>`;
+  if (info.source === "env") return `<span class="tag env">From $${esc(info.env_var)}</span>`;
+  return `<span class="tag">Default</span>`;
+}
+
+function renderSettingsRows() {
+  const counts = {};
+  for (const s of state.sessions) counts[s.harness] = (counts[s.harness] || 0) + 1;
+  $("s-rows").innerHTML = sm.view.dirs.map((d) => {
+    const cli = sm.view.clis.find((c) => c.harness === d.harness);
+    const cliText = cli?.path ? `<b>${d.harness === "vscode" ? "App" : "CLI"}:</b> ${esc(cli.path)}` : `<b>${d.harness === "vscode" ? "App" : "CLI"}:</b> not found${d.harness === "vscode" ? "" : " on your PATH"}`;
+    const n = counts[d.harness] || 0;
+    const found = d.exists ? `<span class="s-state ok" data-state="${d.harness}">✓ folder found · ${n} session${n === 1 ? "" : "s"}</span>`
+                           : `<span class="s-state warn" data-state="${d.harness}">⚠ folder not found</span>`;
+    return `<div class="s-row" data-h="${d.harness}">
+      <div class="s-top">${badge(d.harness)}<span class="s-name">${esc(d.name)}</span>${sourceTag(d)}${found}</div>
+      <div class="s-path">
+        <input type="text" spellcheck="false" autocomplete="off" value="${esc(d.effective_path)}" data-h="${d.harness}" aria-label="${esc(d.name)} folder">
+        <button class="btn" data-act="choose" data-h="${d.harness}">Choose…</button>
+        <button class="btn" data-act="reveal" data-h="${d.harness}" ${d.exists ? "" : "disabled"}>Show in Finder</button>
+        <button class="btn" data-act="reset" data-h="${d.harness}">Reset</button>
+      </div>
+      <div class="s-meta">${esc(d.what)}. ${cliText}</div>
+    </div>`;
+  }).join("");
+  $("s-file").textContent = `Saved in ${sm.view.settings_file}`;
+}
+
+function settingsDirty() {
+  return sm.view.dirs.some((d) => (sm.rows[d.harness] ?? d.effective_path) !== d.effective_path);
+}
+function updateSaveState() { $("s-save").disabled = !settingsDirty(); }
+
+function setStateLabel(h, kind, text) {
+  const el = document.querySelector(`.s-state[data-state="${h}"]`);
+  if (el) { el.className = `s-state ${kind}`; el.textContent = text; }
+}
+
+function liveCheck(h) {
+  clearTimeout(sm.checkTimers[h]);
+  sm.checkTimers[h] = setTimeout(async () => {
+    const d = sm.view.dirs.find((x) => x.harness === h);
+    const value = sm.rows[h];
+    if (value === d.effective_path) { setStateLabel(h, d.exists ? "ok" : "warn", d.exists ? "✓ folder found" : "⚠ folder not found"); return; }
+    const r = await invoke("check_dir", { path: value });
+    if (sm.rows[h] !== value) return; // stale
+    if (r.error) setStateLabel(h, "bad", `✗ ${r.error}`);
+    else setStateLabel(h, r.exists ? "ok" : "warn", r.exists ? "✓ folder found (not saved yet)" : "⚠ folder not found (you can still save it)");
+  }, 200);
+}
+
+async function openSettings() {
+  $("s-error").hidden = true;
+  sm.view = await invoke("get_settings");
+  sm.rows = Object.fromEntries(sm.view.dirs.map((d) => [d.harness, d.effective_path]));
+  renderSettingsRows();
+  updateSaveState();
+  $("settings").hidden = false;
+  $("s-cancel").focus();
+}
+function closeSettings() { $("settings").hidden = true; }
+
+$("settings-btn").addEventListener("click", openSettings);
+$("s-cancel").addEventListener("click", closeSettings);
+$("settings").addEventListener("click", (e) => { if (e.target === $("settings")) closeSettings(); });
+$("s-rows").addEventListener("input", (e) => {
+  const h = e.target.dataset?.h;
+  if (!h) return;
+  sm.rows[h] = e.target.value;
+  updateSaveState(); liveCheck(h);
+});
+$("s-rows").addEventListener("click", async (e) => {
+  const b = e.target.closest("button[data-act]");
+  if (!b) return;
+  const h = b.dataset.h, d = sm.view.dirs.find((x) => x.harness === h);
+  const input = document.querySelector(`.s-path input[data-h="${h}"]`);
+  if (b.dataset.act === "reset") {
+    sm.rows[h] = d.fallback_path; input.value = d.fallback_path;
+    updateSaveState(); liveCheck(h);
+  } else if (b.dataset.act === "reveal") {
+    try { await invoke("reveal_path", { path: sm.rows[h] }); } catch (err) { $("s-error").textContent = String(err); $("s-error").hidden = false; }
+  } else if (b.dataset.act === "choose") {
+    const picked = await window.__TAURI__.dialog.open({
+      directory: true, multiple: false, title: `Choose the ${d.name} folder`,
+      defaultPath: sm.rows[h] || d.effective_path,
+    });
+    if (picked) { sm.rows[h] = picked; input.value = picked; updateSaveState(); liveCheck(h); }
+  }
+});
+$("s-save").addEventListener("click", async () => {
+  $("s-error").hidden = true;
+  const dirs = {};
+  for (const d of sm.view.dirs) {
+    const v = (sm.rows[d.harness] ?? d.effective_path).trim();
+    if (v === d.effective_path) dirs[d.harness] = d.custom;            // untouched: keep what was saved
+    else dirs[d.harness] = v === d.fallback_path ? null : v;           // back to env/default, or a new custom folder
+  }
+  $("s-save").disabled = true;
+  try {
+    sm.view = await invoke("save_settings", { dirs });
+    closeSettings();
+    await loadSessions({ keepSelection: true });
+    const info = await invoke("harness_info");
+    state.info = Object.fromEntries(info.map((i) => [i.harness, i]));
+    if (state.selected) renderTargets();
+  } catch (err) {
+    $("s-error").textContent = `✗ ${String(err)}`; $("s-error").hidden = false; updateSaveState();
+  }
+});
+
 /* ---------- data ---------- */
 async function loadSessions({ keepSelection = false } = {}) {
   $("refresh").classList.add("spin");
@@ -287,7 +401,9 @@ $("refresh").addEventListener("click", () => loadSessions({ keepSelection: true 
 window.addEventListener("focus", () => { if (!state.busy) loadSessions({ keepSelection: true }); });
 
 document.addEventListener("keydown", (e) => {
+  if (!$("settings").hidden) { if (e.key === "Escape") { e.preventDefault(); closeSettings(); } return; }
   if (!$("modal").hidden) { if (e.key === "Escape") { e.preventDefault(); closeModal(false); } return; }
+  if (e.key === "," && e.metaKey) { e.preventDefault(); openSettings(); return; }
   if (e.key === "Backspace" && e.metaKey && state.selected && state.selected.harness !== "vscode") { e.preventDefault(); removeSelected(); return; }
   const inSearch = document.activeElement === $("search");
   if (e.key === "/" && !inSearch) { e.preventDefault(); $("search").focus(); return; }

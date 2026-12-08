@@ -11,7 +11,10 @@
     <aside class="sidebar">
       <div class="side-head">
         <div class="brand"><span class="logo">⇄</span> Handoff</div>
-        <button id="refresh" class="icon-btn" title="Rescan sessions" aria-label="Rescan sessions">↻</button>
+        <div class="head-btns">
+          <button id="refresh" class="icon-btn" title="Rescan sessions" aria-label="Rescan sessions">↻</button>
+          <button id="settings-btn" class="icon-btn" title="Settings (⌘,)" aria-label="Settings">⚙</button>
+        </div>
       </div>
       <div class="search">
         <input id="search" type="search" placeholder="Search sessions   ( / )" autocomplete="off" spellcheck="false">
@@ -73,6 +76,21 @@
       <div class="m-actions">
         <button id="m-cancel" class="btn">Cancel</button>
         <button id="m-ok" class="btn danger">Delete permanently</button>
+      </div>
+    </div>
+  </div>
+  <div id="settings" class="modal" hidden>
+    <div class="card wide" role="dialog" aria-modal="true" aria-labelledby="s-title">
+      <h3 id="s-title">Settings</h3>
+      <p class="s-intro">The folder Handoff reads each tool's sessions from. If a tool keeps its data somewhere else, point Handoff at it here.</p>
+      <div id="s-rows" class="s-rows"></div>
+      <div id="s-error" class="s-error" hidden></div>
+      <div class="s-foot">
+        <span id="s-file" class="s-file mono"></span>
+        <div class="m-actions">
+          <button id="s-cancel" class="btn">Cancel</button>
+          <button id="s-save" class="btn primary" disabled>Save</button>
+        </div>
       </div>
     </div>
   </div>

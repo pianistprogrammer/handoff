@@ -325,3 +325,96 @@ fn percent_decoding() {
     assert_eq!(util::percent_decode("/Users/a%20b/c%C3%A9"), "/Users/a b/cé");
     assert_eq!(util::percent_decode("100%"), "100%");
 }
+
+mod settings_tests {
+    use handoff_lib::model::Harness;
+    use handoff_lib::paths::{describe_with, Paths};
+    use handoff_lib::providers::claude;
+    use handoff_lib::settings::{normalize_dir, Settings};
+    use std::collections::HashMap;
+
+    fn env_of(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
+        let m: HashMap<String, String> = pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        move |k: &str| m.get(k).cloned()
+    }
+
+    fn row(settings: &Settings, env: &dyn Fn(&str) -> Option<String>, h: Harness) -> handoff_lib::paths::DirInfo {
+        describe_with(settings, env).into_iter().find(|d| d.harness == h).unwrap()
+    }
+
+    #[test]
+    fn precedence_is_custom_then_env_then_default() {
+        let none = env_of(&[]);
+        let d = row(&Settings::default(), &none, Harness::Claude);
+        assert_eq!(d.source, "default");
+        assert!(d.effective_path.ends_with("/.claude"));
+        assert_eq!(d.effective_path, d.default_path);
+
+        let with_env = env_of(&[("CLAUDE_HOME", "/data/claude-env")]);
+        let d = row(&Settings::default(), &with_env, Harness::Claude);
+        assert_eq!((d.source, d.effective_path.as_str()), ("env", "/data/claude-env"));
+        assert_eq!(d.fallback_path, "/data/claude-env", "reset returns to the env value");
+        assert!(d.default_path.ends_with("/.claude"));
+
+        let mut s = Settings::default();
+        s.dirs.insert(Harness::Claude, "/my/claude".into());
+        let d = row(&s, &with_env, Harness::Claude);
+        assert_eq!((d.source, d.effective_path.as_str()), ("custom", "/my/claude"));
+        assert_eq!(d.custom.as_deref(), Some("/my/claude"));
+        // other tools are unaffected
+        assert_eq!(row(&s, &with_env, Harness::Codex).source, "default");
+    }
+
+    #[test]
+    fn opencode_default_follows_xdg_data_home() {
+        let d = row(&Settings::default(), &env_of(&[("XDG_DATA_HOME", "/xdg")]), Harness::OpenCode);
+        assert_eq!(d.effective_path, "/xdg/opencode");
+        let d = row(&Settings::default(), &env_of(&[("XDG_DATA_HOME", "/xdg"), ("OPENCODE_DATA_HOME", "/oc")]), Harness::OpenCode);
+        assert_eq!((d.source, d.effective_path.as_str()), ("env", "/oc"));
+    }
+
+    #[test]
+    fn resolved_paths_drive_discovery() {
+        let tmp = tempfile::tempdir().unwrap();
+        let custom = tmp.path().join("elsewhere/claude-data");
+        let mut s = Settings::default();
+        s.dirs.insert(Harness::Claude, custom.to_string_lossy().to_string());
+        let p = Paths::resolve_with(&s, &env_of(&[]));
+        assert_eq!(p.claude, custom);
+        let cwd = tmp.path().join("proj");
+        std::fs::create_dir_all(&cwd).unwrap();
+        let turns = vec![handoff_lib::model::Turn { role: "user".into(), text: "hello there".into() }];
+        let written = claude::write(&p, &cwd.to_string_lossy(), &turns).unwrap();
+        assert!(written.file.starts_with(&*custom.to_string_lossy()));
+        assert_eq!(claude::discover(&p).len(), 1);
+        // the default location sees nothing
+        let default_paths = Paths::under(tmp.path());
+        assert!(claude::discover(&default_paths).is_empty());
+    }
+
+    #[test]
+    fn normalize_dir_rules() {
+        assert_eq!(normalize_dir("  /a/b/  ").unwrap(), "/a/b");
+        assert_eq!(normalize_dir("/").unwrap(), "/");
+        assert!(normalize_dir("~/x").unwrap().ends_with("/x") && !normalize_dir("~/x").unwrap().contains('~'));
+        assert!(normalize_dir("relative/path").is_err());
+        assert!(normalize_dir("   ").is_err());
+        assert!(normalize_dir("/does/not/exist/yet").is_ok(), "an unmounted drive is allowed");
+        let f = tempfile::NamedTempFile::new().unwrap();
+        assert!(normalize_dir(&f.path().to_string_lossy()).unwrap_err().contains("file"));
+    }
+
+    #[test]
+    fn settings_roundtrip_and_garbage_tolerance() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("nested/settings.json");
+        let mut s = Settings::default();
+        s.dirs.insert(Harness::Pi, "/p".into());
+        s.dirs.insert(Harness::VsCode, "/v".into());
+        s.save_to(&file).unwrap();
+        assert_eq!(Settings::load_from(&file), s);
+        std::fs::write(&file, "{ not json").unwrap();
+        assert_eq!(Settings::load_from(&file), Settings::default(), "a corrupt file falls back to defaults");
+        assert_eq!(Settings::load_from(&tmp.path().join("missing.json")), Settings::default());
+    }
+}

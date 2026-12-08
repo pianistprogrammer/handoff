@@ -44,6 +44,21 @@ stays consistent. VS Code chats can't be deleted from Handoff (VS Code keeps its
 
 Handoff itself only reads and writes local files and launches local CLIs; it makes no network connections.
 
+## Settings
+
+If a tool keeps its data somewhere other than the usual place, open **Settings** (the ⚙ button, or `⌘,`). It shows, for every
+tool, the folder Handoff is reading right now, where that came from — *Default*, *From `$ENV_VAR`* or *Custom* — whether the
+folder exists, how many sessions were found in it, and where the tool's CLI was found. Type a path or use **Choose…**, check it
+with **Show in Finder**, and **Reset** returns to the default (or to the tool's environment variable if you have one set).
+
+<p align="center">
+  <img src="docs/screenshot-settings.png" alt="Handoff settings page listing each tool's data folder" width="880">
+</p>
+
+Precedence is: your saved folder → the tool's environment variable (`CLAUDE_HOME`, `CODEX_HOME`, `PI_CODING_AGENT_DIR`,
+`OPENCODE_DATA_HOME`, `COPILOT_HOME`, `VSCODE_SUPPORT_HOME`) → the built-in default. Settings are saved to
+`~/Library/Application Support/Handoff/settings.json` and apply immediately, without a restart.
+
 ## Download
 
 Grab **`Handoff-arm64.zip`** from the [latest release](https://github.com/pianistprogrammer/handoff/releases/latest),
@@ -75,8 +90,7 @@ cargo run --example probe -- list 20               # discover sessions from the 
 cargo run --example probe -- handoff claude <id-prefix> codex
 ```
 
-Overrides for non-standard locations: `CLAUDE_HOME`, `CODEX_HOME`, `PI_CODING_AGENT_DIR`, `OPENCODE_DATA_HOME`,
-`COPILOT_HOME`, `VSCODE_SUPPORT_HOME`.
+Non-standard locations can be set in Settings or with the environment variables listed above.
 
 ## Under the hood (`src-tauri/src`)
 

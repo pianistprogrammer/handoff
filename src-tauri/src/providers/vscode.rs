@@ -55,6 +55,13 @@ pub fn app_name(file: &str) -> &'static str {
     }
 }
 
+pub fn app_path() -> Option<PathBuf> {
+    let h = home_dir();
+    ["Visual Studio Code.app", "Visual Studio Code - Insiders.app"].iter().find_map(|a| {
+        [Path::new("/Applications").join(a), h.join("Applications").join(a)].into_iter().find(|p| p.exists())
+    })
+}
+
 pub fn app_installed() -> bool {
     let h = home_dir();
     ["Visual Studio Code.app", "Visual Studio Code - Insiders.app"]
