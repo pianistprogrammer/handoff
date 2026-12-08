@@ -1,60 +1,102 @@
 # Handoff
 
-Pick a coding-agent session from **any** harness, choose which harness to continue it in,
-and Handoff opens a terminal with it resumed. Nothing else.
+**Pick a coding-agent session from any tool, choose which tool to continue it in, and Handoff opens a terminal with it resumed.**
 
-Supported harnesses: Claude Code, Codex, Pi, OpenCode, Copilot CLI, and VS Code Copilot Chat (VS Code + Insiders).
-Copilot CLI and VS Code chats are *sources only*: you can hand them to the other tools, but nothing can be handed back to them.
-For a VS Code chat, "continue in VS Code" opens its workspace (the chat is in VS Code's Chat history).
+Started a conversation in Codex and want Claude Code to pick it up? Have a chat in VS Code Copilot you'd like to continue in the terminal? Handoff lists every session on your machine in one place and moves the conversation across — no copy-pasting, no fiddly commands.
 
-## Use
+<p align="center">
+  <img src="docs/screenshot-dark.png" alt="Handoff showing a list of sessions from several tools and a 'Continue in' picker" width="880">
+</p>
 
-1. Launch `Handoff.app` (installed to `~/Applications`).
-2. Select a session on the left (search with `/`, filter by harness, `↑/↓` to move).
-3. Under **Continue in**, choose a harness. The default is the session's own harness (a plain resume).
-4. When the target differs from the session's own harness, **Include** lets you carry over all messages or just the last 100 / 50 / 20 / 10.
-5. Click **Open in Terminal** (or press `Enter`).
+<details>
+<summary>Light mode</summary>
 
-**Delete** (top right, or `⌘⌫`) permanently removes a session from its own harness's history after a confirmation.
-Claude/Pi/Copilot-CLI sessions are removed from disk (only if the file is inside that harness's store); Codex and OpenCode are deleted through their own CLIs so their bookkeeping stays consistent. VS Code chats can't be deleted from Handoff (VS Code keeps its own index of them).
+<p align="center"><img src="docs/screenshot-light.png" alt="Handoff in light mode" width="880"></p>
 
-Choosing a different harness creates a *new* native session for the target from the
-conversation's user/assistant text and opens it. The original is never modified.
-Tool calls, thinking blocks and file snapshots are not carried over — only the dialogue.
+</details>
 
-## How it works (`src-tauri/src`)
+*(Screenshots use fictional demo data — see [`docs/demo`](docs/demo).)*
+
+## Supported tools
+
+| Tool | Read sessions | Continue here |
+| --- | :---: | :---: |
+| Claude Code | ✅ | ✅ |
+| Codex | ✅ | ✅ |
+| Pi | ✅ | ✅ |
+| OpenCode | ✅ | ✅ |
+| Copilot CLI | ✅ | resume only |
+| VS Code Copilot Chat (Code + Insiders) | ✅ | opens the workspace |
+
+## How it works
+
+1. Select a session on the left (search with `/`, filter by tool, `↑`/`↓` to move).
+2. Under **Continue in**, choose a tool. The default is the session's own tool, which is a plain resume.
+3. If the target is a different tool, **Include** lets you carry over everything or only the last 100 / 50 / 20 / 10 messages.
+4. Click **Open in Terminal** (or press `Enter`).
+
+Choosing a different tool creates a *new* native session for it from the conversation's user/assistant text and opens it.
+The original session is never modified. Tool calls, thinking blocks and file snapshots are not carried over — only the dialogue.
+
+**Delete** (top right, or `⌘⌫`) permanently removes a session from its own tool's history after a confirmation. Files are only
+removed if they sit inside that tool's own store; Codex and OpenCode are deleted through their own CLIs so their bookkeeping
+stays consistent. VS Code chats can't be deleted from Handoff (VS Code keeps its own index of them).
+
+Handoff itself only reads and writes local files and launches local CLIs; it makes no network connections.
+
+## Requirements
+
+- macOS on Apple Silicon (the build scripts target `arm64`)
+- At least one of the supported tools installed, and Terminal.app or iTerm
+- To build from source: Rust, Node.js, and the Tauri prerequisites
+
+## Build
+
+```sh
+npm install
+./scripts/install.sh      # build, install to ~/Applications, relaunch
+```
+
+`./scripts/package.sh` builds `dist/Handoff-arm64.zip` for sharing: personal paths stripped, signed with your Developer ID
+certificate if one is in the keychain (ad-hoc otherwise), and notarized + stapled when a `handoff-notary` login is stored
+(`xcrun notarytool store-credentials handoff-notary …`). Without notarization, macOS asks the recipient to right-click → Open
+on first launch.
+
+```sh
+cd src-tauri
+cargo test                                         # round-trip tests for every file-based writer
+cargo run --example probe -- list 20               # discover sessions from the command line
+cargo run --example probe -- handoff claude <id-prefix> codex
+```
+
+Overrides for non-standard locations: `CLAUDE_HOME`, `CODEX_HOME`, `PI_CODING_AGENT_DIR`, `OPENCODE_DATA_HOME`,
+`COPILOT_HOME`, `VSCODE_SUPPORT_HOME`.
+
+## Under the hood (`src-tauri/src`)
 
 | file | job |
 | --- | --- |
-| `providers/{claude,codex,pi,opencode,copilot}.rs` | discover sessions, read a transcript, write a native session, build the resume command |
-| `providers/mod.rs` | scan everything in parallel, normalise turns, `hand_off()` |
+| `providers/{claude,codex,pi,opencode,copilot,vscode}.rs` | discover sessions, read a transcript, write a native session, build the resume command |
+| `providers/mod.rs` | scan everything in parallel, normalise turns, `hand_off()`, `delete()` |
 | `launch.rs` | writes a self-deleting `.command` script and opens it in Terminal / iTerm |
 | `lib.rs` | Tauri commands used by the UI |
 | `../ui/` | plain HTML/CSS/JS, no build step |
 
-Storage it reads/writes: `~/.claude/projects`, `~/.codex/sessions`, `~/.pi/agent/sessions`,
-`~/.local/share/opencode/opencode.db` (read-only; writes go through `opencode session import`),
-`~/.copilot/session-state`, and VS Code's `…/Code*/User/workspaceStorage/*/chatSessions` (an append-only patch log, replayed on demand; listing reads only the first lines, so 700 MB of history still scans in ~1s). Sub-agent runs (Pi `parentSession`, Codex/OpenCode children, Claude `subagents/`) are hidden.
+Where it looks: `~/.claude/projects`, `~/.codex/sessions`, `~/.pi/agent/sessions`, `~/.local/share/opencode/opencode.db`
+(read-only; writes go through `opencode session import`), `~/.copilot/session-state`, and VS Code's
+`…/Code*/User/workspaceStorage/*/chatSessions` — an append-only patch log that is replayed on demand. Listing reads only the
+first lines of each file, so hundreds of MB of VS Code history still scan in about a second. Sub-agent runs (Pi
+`parentSession`, Codex/OpenCode children, Claude `subagents/`) are hidden.
 
-## Develop
+## Caveats
 
-```sh
-npm install
-cd src-tauri && cargo test                       # round-trip tests for every file-based writer
-cargo run --example probe -- list 20             # discover sessions from the CLI
-cargo run --example probe -- handoff claude <id-prefix> codex
-cd .. && ./scripts/install.sh                      # build + install to ~/Applications (no duplicate in Spotlight)
-```
+- Each tool's session format is undocumented and can change in an update; if a hand-off stops working after you upgrade a
+  tool, that format is the first suspect.
+- Copilot CLI and VS Code chats are sources only — you can hand them to other tools, but nothing can be handed back to them.
+- Cursor chats are not supported.
 
-Overrides: `CLAUDE_HOME`, `CODEX_HOME`, `PI_CODING_AGENT_DIR`, `OPENCODE_DATA_HOME`, `COPILOT_HOME`.
+## Acknowledgements
 
-## Not done yet (sugar)
-
-Copilot as a target, Ghostty/Warp launchers, a `--dangerous` toggle.
-
-## Sharing
-
-`./scripts/package.sh` builds `dist/Handoff-arm64.zip` (Apple Silicon only): personal paths stripped from the
-binary, valid ad-hoc signature. It is **not notarized**, so on another Mac the first launch needs
-right-click → Open (or `xattr -dr com.apple.quarantine Handoff.app`). The other person needs at least one
-of the supported CLIs installed (`claude`, `codex`, `pi`, `opencode`, `copilot`) and Terminal.app or iTerm.
+The idea, and part of the research into each tool's on-disk format, comes from
+[aytzey/showagent](https://github.com/aytzey/showagent) (MIT). Handoff is an independent implementation with a deliberately
+smaller, picker-first interface.

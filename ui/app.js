@@ -6,7 +6,7 @@ const HARNESS = {
   pi:       { name: "Pi",          letter: "π" },
   opencode: { name: "OpenCode",    letter: "O" },
   copilot:  { name: "Copilot",     letter: "G" },
-  vscode:   { name: "VS Code Copilot", letter: "V" },
+  vscode:   { name: "VS Code Copilot", short: "VS Code", letter: "V" },
 };
 const ORDER = ["claude", "codex", "pi", "opencode", "copilot", "vscode"];
 
@@ -143,7 +143,7 @@ function renderTargets() {
     const usable = i.installed && (isSrc || i.can_receive);
     const why = !i.installed ? `${HARNESS[h].name} isn't installed` : (!isSrc && !i.can_receive) ? `${HARNESS[h].name} can't receive sessions` : "";
     return `<button class="target h-${h} ${state.target === h ? "on" : ""}" data-h="${h}" ${usable ? "" : "disabled"} title="${esc(why)}">
-      <span class="dot"></span>${HARNESS[h].name}${isSrc ? ` <span class="src">current</span>` : ""}</button>`;
+      <span class="dot"></span>${HARNESS[h].short || HARNESS[h].name}${isSrc ? ` <span class="src">current</span>` : ""}</button>`;
   }).join("");
   const t = HARNESS[state.target].name;
   const n = s.msgCount;

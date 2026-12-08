@@ -3,3 +3,4 @@ src-tauri/target/
 src-tauri/gen/
 dist/
 src-tauri/target-dist/
+.notary.env

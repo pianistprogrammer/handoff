@@ -131,3 +131,10 @@ h1 { font-size: 18px; margin: 0; font-weight: 650; line-height: 1.3; word-break:
 .btn { height: 34px; padding: 0 16px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; cursor: pointer; }
 .btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; font-weight: 600; }
 .btn:disabled { opacity: .6; cursor: wait; }
+
+/* six harness buttons: keep them compact, label aligned to the first line */
+.targets { gap: 6px; flex: 1; }
+.target { padding: 7px 10px; }
+.act-row:first-child { flex-direction: column; align-items: flex-start; gap: 8px; }
+.act-row:first-child .act-label { width: auto; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+.act-row:first-child .targets { width: 100%; }
