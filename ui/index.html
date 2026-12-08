@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Relay</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="side-head">
+        <div class="brand"><span class="logo">⇄</span> Relay</div>
+        <button id="refresh" class="icon-btn" title="Rescan sessions" aria-label="Rescan sessions">↻</button>
+      </div>
+      <div class="search">
+        <input id="search" type="search" placeholder="Search sessions   ( / )" autocomplete="off" spellcheck="false">
+      </div>
+      <div id="chips" class="chips"></div>
+      <div id="list" class="list" tabindex="-1"></div>
+    </aside>
+
+    <main class="main">
+      <div id="empty" class="empty">
+        <div class="empty-mark">⇄</div>
+        <h2>Pick a session</h2>
+        <p>Choose a conversation on the left, pick where to continue it, and Relay opens it in a terminal.</p>
+      </div>
+
+      <section id="detail" class="detail" hidden>
+        <header class="d-head">
+          <div class="d-title-row">
+            <span id="d-badge" class="badge"></span>
+            <h1 id="d-title"></h1>
+          </div>
+          <div class="d-meta">
+            <span id="d-cwd" class="mono"></span>
+            <span id="d-time"></span>
+          </div>
+        </header>
+
+        <div id="preview" class="preview"></div>
+
+        <footer class="actions">
+          <div class="act-row">
+            <div class="act-label">Continue in</div>
+            <div id="targets" class="targets"></div>
+          </div>
+          <div class="act-row go-row">
+            <div id="note" class="note"></div>
+            <select id="terminal" class="terminal" title="Terminal app" hidden></select>
+            <button id="go" class="go">Open in Terminal</button>
+          </div>
+          <div id="status" class="status" hidden></div>
+        </footer>
+      </section>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
