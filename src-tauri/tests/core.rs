@@ -145,3 +145,119 @@ fn launch_script_is_safe_for_awkward_paths() {
     let out = std::process::Command::new("/bin/sh").arg("-n").arg(&f).output().unwrap();
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
 }
+
+fn ctx_in(root: &std::path::Path) -> providers::Ctx {
+    providers::Ctx { paths: Paths::under(root), path_env: "/usr/bin:/bin".into() }
+}
+
+fn long_conversation(n_pairs: usize) -> Vec<Turn> {
+    let mut v = Vec::new();
+    for i in 0..n_pairs {
+        v.push(Turn { role: "user".into(), text: format!("question {i}") });
+        v.push(Turn { role: "assistant".into(), text: format!("answer {i}") });
+    }
+    v
+}
+
+#[test]
+fn hand_off_last_n_keeps_recent_messages_starting_on_a_user_turn() {
+    let tmp = tempfile::tempdir().unwrap();
+    let ctx = ctx_in(tmp.path());
+    let cwd = workdir(tmp.path());
+    let src = claude::write(&ctx.paths, &cwd, &long_conversation(10)).unwrap(); // 20 messages
+
+    let all = providers::hand_off(&ctx, &src, Harness::Codex, None).unwrap();
+    assert_eq!(all.turns, 20);
+
+    // last 6 messages = q7 a7 q8 a8 q9 a9
+    let six = providers::hand_off(&ctx, &src, Harness::Codex, Some(6)).unwrap();
+    let t = codex::transcript(&six.session.file).unwrap();
+    assert_eq!(t.len(), 6);
+    assert_eq!(t[0], Turn { role: "user".into(), text: "question 7".into() });
+    assert_eq!(t.last().unwrap().text, "answer 9");
+
+    // an odd cut lands on an assistant turn, which is dropped so the chat opens with the user
+    let five = providers::hand_off(&ctx, &src, Harness::Codex, Some(5)).unwrap();
+    let t = codex::transcript(&five.session.file).unwrap();
+    assert_eq!(t.len(), 4);
+    assert_eq!(t[0].role, "user");
+
+    // N larger than the conversation means everything
+    let big = providers::hand_off(&ctx, &src, Harness::Pi, Some(500)).unwrap();
+    assert_eq!(big.turns, 20);
+
+    // same-harness resume never converts, whatever N is
+    let same = providers::hand_off(&ctx, &src, Harness::Claude, Some(2)).unwrap();
+    assert!(!same.converted);
+    assert_eq!(same.session.id, src.id);
+}
+
+#[test]
+fn delete_removes_only_the_selected_session() {
+    let tmp = tempfile::tempdir().unwrap();
+    let ctx = ctx_in(tmp.path());
+    let cwd = workdir(tmp.path());
+    let a = claude::write(&ctx.paths, &cwd, &long_conversation(2)).unwrap();
+    let b = claude::write(&ctx.paths, &cwd, &long_conversation(3)).unwrap();
+    // companion folder named after the session id (tool results etc.)
+    let companion = std::path::Path::new(&a.file).with_extension("");
+    std::fs::create_dir_all(companion.join("tool-results")).unwrap();
+
+    providers::delete(&ctx, &a).unwrap();
+    assert!(!std::path::Path::new(&a.file).exists());
+    assert!(!companion.exists());
+    assert!(std::path::Path::new(&b.file).exists(), "other sessions must survive");
+
+    let p = pi::write(&ctx.paths, &cwd, &long_conversation(1)).unwrap();
+    providers::delete(&ctx, &p).unwrap();
+    assert!(!std::path::Path::new(&p.file).exists());
+}
+
+#[test]
+fn delete_refuses_paths_outside_the_harness_store() {
+    let tmp = tempfile::tempdir().unwrap();
+    let ctx = ctx_in(tmp.path());
+    let outside = tmp.path().join("precious.jsonl");
+    std::fs::write(&outside, "{}").unwrap();
+    for h in [Harness::Claude, Harness::Pi, Harness::Copilot] {
+        let s = Session {
+            harness: h, id: "x".into(), cwd: String::new(), launch_cwd: String::new(),
+            title: String::new(), last_user: String::new(), updated_ms: 0,
+            file: outside.to_string_lossy().to_string(),
+        };
+        assert!(providers::delete(&ctx, &s).is_err(), "{h:?} must refuse");
+        assert!(outside.exists(), "{h:?} must not delete files outside its store");
+    }
+    // traversal through ..
+    let sneaky = ctx.paths.claude.join("projects").join("..").join("..").join("precious.jsonl");
+    std::fs::create_dir_all(ctx.paths.claude.join("projects")).unwrap();
+    let s = Session { harness: Harness::Claude, id: "x".into(), cwd: String::new(), launch_cwd: String::new(),
+        title: String::new(), last_user: String::new(), updated_ms: 0, file: sneaky.to_string_lossy().to_string() };
+    assert!(providers::delete(&ctx, &s).is_err());
+    assert!(outside.exists());
+}
+
+#[test]
+fn copilot_delete_removes_folder_and_index_rows() {
+    let tmp = tempfile::tempdir().unwrap();
+    let ctx = ctx_in(tmp.path());
+    let dir = ctx.paths.copilot.join("session-state").join("sess-1");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("events.jsonl"), "{}\n").unwrap();
+    let other = ctx.paths.copilot.join("session-state").join("sess-2");
+    std::fs::create_dir_all(&other).unwrap();
+    let db = ctx.paths.copilot.join("session-store.db");
+    {
+        let c = rusqlite::Connection::open(&db).unwrap();
+        c.execute_batch("CREATE TABLE sessions(id TEXT PRIMARY KEY); CREATE TABLE turns(session_id TEXT, n INT);
+            INSERT INTO sessions VALUES('sess-1'),('sess-2'); INSERT INTO turns VALUES('sess-1',1),('sess-2',1);").unwrap();
+    }
+    let s = Session { harness: Harness::Copilot, id: "sess-1".into(), cwd: String::new(), launch_cwd: String::new(),
+        title: String::new(), last_user: String::new(), updated_ms: 0, file: dir.join("events.jsonl").to_string_lossy().to_string() };
+    providers::delete(&ctx, &s).unwrap();
+    assert!(!dir.exists() && other.exists());
+    let c = rusqlite::Connection::open(&db).unwrap();
+    let n: i64 = c.query_row("SELECT count(*) FROM sessions", [], |r| r.get(0)).unwrap();
+    let t: i64 = c.query_row("SELECT count(*) FROM turns", [], |r| r.get(0)).unwrap();
+    assert_eq!((n, t), (1, 1));
+}

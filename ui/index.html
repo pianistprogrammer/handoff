@@ -32,6 +32,7 @@
           <div class="d-title-row">
             <span id="d-badge" class="badge"></span>
             <h1 id="d-title"></h1>
+            <button id="delete" class="del-btn" title="Delete this session (⌘⌫)">Delete</button>
           </div>
           <div class="d-meta">
             <span id="d-cwd" class="mono"></span>
@@ -48,6 +49,15 @@
           </div>
           <div class="act-row go-row">
             <div id="note" class="note"></div>
+            <label id="scope-wrap" class="scope-wrap" hidden>Include
+              <select id="scope" class="terminal" title="How much of the conversation to carry over">
+                <option value="all">All messages</option>
+                <option value="100">Last 100</option>
+                <option value="50">Last 50</option>
+                <option value="20">Last 20</option>
+                <option value="10">Last 10</option>
+              </select>
+            </label>
             <select id="terminal" class="terminal" title="Terminal app" hidden></select>
             <button id="go" class="go">Open in Terminal</button>
           </div>
@@ -55,6 +65,16 @@
         </footer>
       </section>
     </main>
+  </div>
+  <div id="modal" class="modal" hidden>
+    <div class="card" role="dialog" aria-modal="true" aria-labelledby="m-title">
+      <h3 id="m-title">Delete this session?</h3>
+      <p id="m-body"></p>
+      <div class="m-actions">
+        <button id="m-cancel" class="btn">Cancel</button>
+        <button id="m-ok" class="btn danger">Delete permanently</button>
+      </div>
+    </div>
   </div>
   <script src="app.js"></script>
 </body>

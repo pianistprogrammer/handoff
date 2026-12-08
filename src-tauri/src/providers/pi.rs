@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-fn session_root(p: &Paths) -> PathBuf {
+pub(crate) fn session_root(p: &Paths) -> PathBuf {
     if let Some(v) = std::env::var_os("PI_CODING_AGENT_SESSION_DIR") {
         return PathBuf::from(v);
     }

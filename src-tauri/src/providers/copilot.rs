@@ -89,3 +89,25 @@ pub fn transcript(file: &str) -> std::io::Result<Vec<Turn>> {
 pub fn resume_argv(s: &Session) -> Vec<String> {
     vec!["copilot".into(), format!("--resume={}", s.id)]
 }
+
+/// Delete the session folder, then best-effort remove its rows from Copilot's index DB.
+pub fn delete(p: &Paths, s: &Session) -> Result<(), String> {
+    let root = p.copilot.join("session-state");
+    let dir = Path::new(&s.file).parent().ok_or("unknown Copilot session folder")?.to_path_buf();
+    let ok = match (root.canonicalize(), dir.canonicalize()) {
+        (Ok(r), Ok(d)) => d.starts_with(&r) && d != r,
+        _ => false,
+    };
+    if !ok {
+        return Err(format!("refusing to delete {}: not inside {}", dir.display(), root.display()));
+    }
+    std::fs::remove_dir_all(&dir).map_err(|e| format!("could not delete {}: {e}", dir.display()))?;
+    if let Ok(c) = rusqlite::Connection::open(p.copilot.join("session-store.db")) {
+        let _ = c.busy_timeout(std::time::Duration::from_secs(3));
+        for t in ["turns", "checkpoints", "session_files", "session_refs"] {
+            let _ = c.execute(&format!("DELETE FROM {t} WHERE session_id = ?1"), [&s.id]);
+        }
+        let _ = c.execute("DELETE FROM sessions WHERE id = ?1", [&s.id]);
+    }
+    Ok(())
+}

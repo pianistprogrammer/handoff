@@ -10,7 +10,11 @@ Supported harnesses: Claude Code, Codex, Pi, OpenCode, Copilot (Copilot is a sou
 1. Launch `Relay.app` (installed to `~/Applications`).
 2. Select a session on the left (search with `/`, filter by harness, `↑/↓` to move).
 3. Under **Continue in**, choose a harness. The default is the session's own harness (a plain resume).
-4. Click **Open in Terminal** (or press `Enter`).
+4. When the target differs from the session's own harness, **Include** lets you carry over all messages or just the last 100 / 50 / 20 / 10.
+5. Click **Open in Terminal** (or press `Enter`).
+
+**Delete** (top right, or `⌘⌫`) permanently removes a session from its own harness's history after a confirmation.
+Claude/Pi/Copilot sessions are removed from disk (only if the file is inside that harness's store); Codex and OpenCode are deleted through their own CLIs so their bookkeeping stays consistent.
 
 Choosing a different harness creates a *new* native session for the target from the
 conversation's user/assistant text and opens it. The original is never modified.
@@ -44,4 +48,4 @@ Overrides: `CLAUDE_HOME`, `CODEX_HOME`, `PI_CODING_AGENT_DIR`, `OPENCODE_DATA_HO
 
 ## Not done yet (sugar)
 
-Copilot as a target, "last N messages" scope, deleting sessions, Ghostty/Warp launchers, a `--dangerous` toggle.
+Copilot as a target, Ghostty/Warp launchers, a `--dangerous` toggle.

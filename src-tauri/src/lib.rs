@@ -80,13 +80,13 @@ async fn load_preview(session: Session) -> Result<Preview, String> {
 }
 
 #[tauri::command]
-async fn continue_session(session: Session, target: Harness, terminal: String) -> Result<Outcome, String> {
+async fn continue_session(session: Session, target: Harness, terminal: String, last_n: Option<usize>) -> Result<Outcome, String> {
     blocking(move || {
         let c = ctx();
         if !c.installed(target) {
             return Err(format!("{} isn't installed (`{}` not found on PATH)", target.name(), target.binary()));
         }
-        let hand = providers::hand_off(c, &session, target)?;
+        let hand = providers::hand_off(c, &session, target, last_n)?;
         let cwd = util::existing_dir(&hand.session.launch_cwd)
             .or_else(|| util::existing_dir(&hand.session.cwd))
             .unwrap_or_default();
@@ -102,6 +102,11 @@ async fn continue_session(session: Session, target: Harness, terminal: String) -
     .await?
 }
 
+#[tauri::command]
+async fn delete_session(session: Session) -> Result<(), String> {
+    blocking(move || providers::delete(ctx(), &session)).await?
+}
+
 pub fn run() {
     // Resolve the login-shell PATH in the background so the first scan is instant.
     std::thread::spawn(|| {
@@ -113,7 +118,8 @@ pub fn run() {
             harness_info,
             terminal_list,
             load_preview,
-            continue_session
+            continue_session,
+            delete_session
         ])
         .run(tauri::generate_context!())
         .expect("error while running Relay");

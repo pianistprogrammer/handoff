@@ -205,7 +205,7 @@ pub struct HandOff {
     pub turns: usize,
 }
 
-pub fn hand_off(ctx: &Ctx, source: &Session, target: Harness) -> Result<HandOff, String> {
+pub fn hand_off(ctx: &Ctx, source: &Session, target: Harness, last_n: Option<usize>) -> Result<HandOff, String> {
     if source.harness == target {
         return Ok(HandOff { session: source.clone(), converted: false, turns: 0 });
     }
@@ -214,10 +214,81 @@ pub fn hand_off(ctx: &Ctx, source: &Session, target: Harness) -> Result<HandOff,
         .ok_or_else(|| {
             format!("The workspace folder for this session no longer exists ({})", if source.cwd.is_empty() { "unknown" } else { &source.cwd })
         })?;
-    let turns = transcript(ctx, source)?;
+    let mut turns = transcript(ctx, source)?;
+    if let Some(n) = last_n.filter(|n| *n > 0 && *n < turns.len()) {
+        // keep the most recent n messages; normalize() re-opens on a user turn
+        turns = normalize(turns.split_off(turns.len() - n));
+    }
     if turns.is_empty() {
         return Err("This session has no messages to carry over".into());
     }
     let session = write(ctx, target, &cwd, &turns)?;
     Ok(HandOff { session, converted: true, turns: turns.len() })
+}
+
+fn inside(root: &Path, file: &Path) -> bool {
+    match (root.canonicalize(), file.canonicalize()) {
+        (Ok(r), Ok(f)) => f.starts_with(r),
+        _ => false,
+    }
+}
+
+fn remove_checked(root: &Path, file: &Path, what: &str) -> Result<(), String> {
+    if !inside(root, file) {
+        return Err(format!("refusing to delete {what}: {} is outside {}", file.display(), root.display()));
+    }
+    if file.is_dir() {
+        std::fs::remove_dir_all(file)
+    } else {
+        std::fs::remove_file(file)
+    }
+    .map_err(|e| format!("could not delete {}: {e}", file.display()))
+}
+
+/// Permanently delete a session from its own harness's history.
+pub fn delete(ctx: &Ctx, s: &Session) -> Result<(), String> {
+    let p = &ctx.paths;
+    match s.harness {
+        Harness::Claude => {
+            let file = Path::new(&s.file);
+            if file.extension().map(|e| e != "jsonl").unwrap_or(true) {
+                return Err("unexpected Claude session path".into());
+            }
+            let root = p.claude.join("projects");
+            remove_checked(&root, file, "Claude session")?;
+            // per-session companion folder (tool results, subagents), same name as the id
+            let companion = file.with_extension("");
+            if companion.is_dir() {
+                let _ = remove_checked(&root, &companion, "Claude session folder");
+            }
+            Ok(())
+        }
+        Harness::Pi => {
+            let file = Path::new(&s.file);
+            if file.extension().map(|e| e != "jsonl").unwrap_or(true) {
+                return Err("unexpected Pi session path".into());
+            }
+            remove_checked(&pi::session_root(p), file, "Pi session")
+        }
+        Harness::Codex => {
+            // let codex keep its own bookkeeping consistent
+            let bin = ctx.bin(Harness::Codex)?;
+            let cwd = existing_dir(&s.launch_cwd).or_else(|| existing_dir(&s.cwd));
+            let (code, out, err) = run_cmd(&bin, &["delete", "--force", &s.id], cwd.as_deref(), &ctx.path_env, Duration::from_secs(60))?;
+            if code != 0 {
+                return Err(format!("codex delete failed: {} {}", out.trim(), err.trim()));
+            }
+            Ok(())
+        }
+        Harness::OpenCode => {
+            let bin = ctx.bin(Harness::OpenCode)?;
+            let cwd = existing_dir(&s.launch_cwd).or_else(|| existing_dir(&s.cwd));
+            let (code, out, err) = run_cmd(&bin, &["session", "delete", &s.id], cwd.as_deref(), &ctx.path_env, Duration::from_secs(60))?;
+            if code != 0 {
+                return Err(format!("opencode delete failed: {} {}", out.trim(), err.trim()));
+            }
+            Ok(())
+        }
+        Harness::Copilot => copilot::delete(p, s),
+    }
 }

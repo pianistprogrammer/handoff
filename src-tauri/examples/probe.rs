@@ -45,7 +45,7 @@ fn main() {
             let s = all.iter().find(|s| s.harness == h && s.id.starts_with(&args[2])).expect("no such session");
             let turns = providers::transcript(&ctx, s).unwrap();
             println!("source turns: {}", turns.len());
-            let r = providers::hand_off(&ctx, s, t).unwrap();
+            let r = providers::hand_off(&ctx, s, t, None).unwrap();
             println!("written: {:?} id={} file={}", r.session.harness, r.session.id, r.session.file);
             println!("resume: {:?}", providers::resume_argv(&r.session));
             println!("cwd: {}", r.session.launch_cwd);

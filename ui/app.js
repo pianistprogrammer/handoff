@@ -149,6 +149,12 @@ function renderTargets() {
   $("note").textContent = state.target === s.harness
     ? `Resumes this ${t} session where you left off.`
     : `Creates a new ${t} session${n ? ` from ${n} messages` : ""} and opens it. The original stays untouched.`;
+  const lim = scopeN();
+  if (state.target !== s.harness && n && lim && lim < n) {
+    $("note").textContent = `Creates a new ${t} session from the last ${lim} of ${n} messages and opens it. The original stays untouched.`;
+  }
+  const converting = state.target !== s.harness;
+  $("scope-wrap").hidden = !converting;
   $("go").textContent = state.busy ? "Opening…" : "Open in Terminal";
   $("go").disabled = state.busy || !(state.info[state.target]?.installed);
 }
@@ -167,7 +173,7 @@ async function go() {
   state.busy = true; renderTargets(); hideStatus();
   try {
     const terminal = $("terminal").value || "terminal";
-    const o = await invoke("continue_session", { session: s, target: state.target, terminal });
+    const o = await invoke("continue_session", { session: s, target: state.target, terminal, lastN: scopeN() });
     const copy = `<button id="copy">Copy command</button>`;
     showStatus(`✓ Opened in ${HARNESS[o.target].name}${o.converted ? ` (${o.turns} messages carried over)` : ""}. ${copy}`, "ok");
     $("copy").onclick = async () => { await navigator.clipboard.writeText(o.command); $("copy").textContent = "Copied"; };
@@ -179,6 +185,45 @@ async function go() {
     state.busy = false; renderTargets();
   }
 }
+
+function scopeN() {
+  const v = $("scope").value;
+  return v === "all" ? null : Number(v);
+}
+
+/* ---------- delete ---------- */
+let modalResolve = null;
+function confirmDelete(s) {
+  $("m-body").innerHTML = `<b>${esc(s.title || "(untitled)")}</b><br>This removes it from ${HARNESS[s.harness].name}'s own history. It can't be undone.`;
+  $("modal").hidden = false;
+  $("m-cancel").focus();
+  return new Promise((res) => { modalResolve = res; });
+}
+function closeModal(ok) { $("modal").hidden = true; if (modalResolve) { modalResolve(ok); modalResolve = null; } }
+$("m-cancel").onclick = () => closeModal(false);
+$("m-ok").onclick = () => closeModal(true);
+$("modal").addEventListener("click", (e) => { if (e.target === $("modal")) closeModal(false); });
+
+async function removeSelected() {
+  const s = state.selected;
+  if (!s || state.busy) return;
+  if (!(await confirmDelete(s))) return;
+  state.busy = true; renderTargets(); hideStatus();
+  try {
+    await invoke("delete_session", { session: s });
+    const i = state.visible.findIndex((x) => key(x) === key(s));
+    state.sessions = state.sessions.filter((x) => key(x) !== key(s));
+    renderChips(); renderList();
+    const next = state.visible[Math.min(i, state.visible.length - 1)];
+    if (next) select(next, { scroll: true });
+    else { state.selected = null; $("detail").hidden = true; $("empty").hidden = false; }
+  } catch (e) {
+    showStatus(`✗ Couldn't delete: ${esc(String(e))}`, "err");
+  } finally {
+    state.busy = false; if (state.selected) renderTargets();
+  }
+}
+$("delete").addEventListener("click", removeSelected);
 
 /* ---------- data ---------- */
 async function loadSessions({ keepSelection = false } = {}) {
@@ -207,6 +252,8 @@ async function init() {
   if (!sel.value) sel.value = terms[0]?.id;
   sel.hidden = terms.length < 2;
   sel.onchange = () => localStorage.setItem("relay.terminal", sel.value);
+  $("scope").value = localStorage.getItem("relay.scope") || "all";
+  $("scope").onchange = () => { localStorage.setItem("relay.scope", $("scope").value); renderTargets(); };
   await loadSessions();
 }
 
@@ -234,6 +281,8 @@ $("refresh").addEventListener("click", () => loadSessions({ keepSelection: true 
 window.addEventListener("focus", () => { if (!state.busy) loadSessions({ keepSelection: true }); });
 
 document.addEventListener("keydown", (e) => {
+  if (!$("modal").hidden) { if (e.key === "Escape") { e.preventDefault(); closeModal(false); } return; }
+  if (e.key === "Backspace" && e.metaKey && state.selected) { e.preventDefault(); removeSelected(); return; }
   const inSearch = document.activeElement === $("search");
   if (e.key === "/" && !inSearch) { e.preventDefault(); $("search").focus(); return; }
   if (e.key === "Escape") { if (inSearch || state.query) { $("search").value = ""; state.query = ""; renderList(); $("search").blur(); } return; }
