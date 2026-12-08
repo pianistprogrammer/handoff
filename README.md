@@ -44,6 +44,12 @@ stays consistent. VS Code chats can't be deleted from Handoff (VS Code keeps its
 
 Handoff itself only reads and writes local files and launches local CLIs; it makes no network connections.
 
+## Download
+
+Grab **`Handoff-arm64.zip`** from the [latest release](https://github.com/pianistprogrammer/handoff/releases/latest),
+unzip it, and drag `Handoff.app` to Applications. It is signed with a Developer ID and notarized by Apple, so it opens
+without any Gatekeeper warning. (Apple Silicon Macs only.)
+
 ## Requirements
 
 - macOS on Apple Silicon (the build scripts target `arm64`)
@@ -59,7 +65,7 @@ npm install
 
 `./scripts/package.sh` builds `dist/Handoff-arm64.zip` for sharing: personal paths stripped, signed with your Developer ID
 certificate if one is in the keychain (ad-hoc otherwise), and notarized + stapled when a `handoff-notary` login is stored
-(`xcrun notarytool store-credentials handoff-notary …`). Without notarization, macOS asks the recipient to right-click → Open
+(`xcrun notarytool store-credentials handoff-notary …`). An un-notarized build makes macOS ask the recipient to right-click → Open
 on first launch.
 
 ```sh
