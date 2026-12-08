@@ -292,7 +292,7 @@ pub fn existing_dir(p: &str) -> Option<String> {
 pub fn write_atomic(path: &Path, content: &str) -> std::io::Result<()> {
     let dir = path.parent().unwrap_or_else(|| Path::new("."));
     std::fs::create_dir_all(dir)?;
-    let tmp = dir.join(format!(".relay-{}.tmp", random_hex(6)));
+    let tmp = dir.join(format!(".handoff-{}.tmp", random_hex(6)));
     {
         let mut f = File::create(&tmp)?;
         f.write_all(content.as_bytes())?;
@@ -333,7 +333,7 @@ pub fn run_cmd(
 ) -> Result<(i32, String, String), String> {
     let id = random_hex(6);
     let tmp = std::env::temp_dir();
-    let (op, ep) = (tmp.join(format!("relay-{id}.out")), tmp.join(format!("relay-{id}.err")));
+    let (op, ep) = (tmp.join(format!("handoff-{id}.out")), tmp.join(format!("handoff-{id}.err")));
     let mut cmd = std::process::Command::new(bin);
     cmd.args(args)
         .stdin(std::process::Stdio::null())

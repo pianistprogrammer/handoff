@@ -97,9 +97,9 @@ async fn continue_session(session: Session, target: Harness, terminal: String, l
             .unwrap_or_default();
         let argv = providers::resume_argv(&hand.session);
         let label = if hand.converted {
-            format!("Relay → {} (from {}, {} messages)", target.name(), session.harness.name(), hand.turns)
+            format!("Handoff → {} (from {}, {} messages)", target.name(), session.harness.name(), hand.turns)
         } else {
-            format!("Relay → resuming in {}", target.name())
+            format!("Handoff → resuming in {}", target.name())
         };
         launch::open_in_terminal(c, &terminal, &cwd, &argv, &label)?;
         Ok(Outcome { command: launch::command_line(&cwd, &argv), converted: hand.converted, turns: hand.turns, target })
@@ -127,5 +127,5 @@ pub fn run() {
             delete_session
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Relay");
+        .expect("error while running Handoff");
 }

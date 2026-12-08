@@ -189,7 +189,7 @@ pub fn write(p: &Paths, cwd: &str, turns: &[Turn]) -> Result<Session, String> {
         if t.role == "assistant" {
             m["content"] = json!([{"type":"text","text":t.text}]);
             m["api"] = json!("openai-completions");
-            m["provider"] = json!("relay");
+            m["provider"] = json!("handoff");
             m["model"] = json!("converted-session");
             m["usage"] = json!({"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"totalTokens":0,
                 "cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}});

@@ -62,7 +62,7 @@ fn fallback_path() -> String {
 }
 
 fn login_path() -> String {
-    let marker = "__RELAY_PATH__";
+    let marker = "__HANDOFF_PATH__";
     let script = format!("printf '{marker}%s{marker}' \"$PATH\"");
     let res = run_cmd(
         Path::new("/bin/zsh"),

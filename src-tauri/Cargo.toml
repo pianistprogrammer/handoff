@@ -1,18 +1,18 @@
 [package]
-name = "relay"
+name = "handoff"
 version = "0.1.0"
 description = "Pick a session from any coding-agent harness and continue it in another."
-authors = ["Relay"]
+authors = ["Handoff"]
 license = "MIT"
 edition = "2021"
 rust-version = "1.80"
 
 [lib]
-name = "relay_lib"
+name = "handoff_lib"
 crate-type = ["rlib"]
 
 [[bin]]
-name = "relay"
+name = "handoff"
 path = "src/main.rs"
 
 [build-dependencies]

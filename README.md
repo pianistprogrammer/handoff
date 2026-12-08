@@ -1,7 +1,7 @@
-# Relay
+# Handoff
 
 Pick a coding-agent session from **any** harness, choose which harness to continue it in,
-and Relay opens a terminal with it resumed. Nothing else.
+and Handoff opens a terminal with it resumed. Nothing else.
 
 Supported harnesses: Claude Code, Codex, Pi, OpenCode, Copilot CLI, and VS Code Copilot Chat (VS Code + Insiders).
 Copilot CLI and VS Code chats are *sources only*: you can hand them to the other tools, but nothing can be handed back to them.
@@ -9,14 +9,14 @@ For a VS Code chat, "continue in VS Code" opens its workspace (the chat is in VS
 
 ## Use
 
-1. Launch `Relay.app` (installed to `~/Applications`).
+1. Launch `Handoff.app` (installed to `~/Applications`).
 2. Select a session on the left (search with `/`, filter by harness, `↑/↓` to move).
 3. Under **Continue in**, choose a harness. The default is the session's own harness (a plain resume).
 4. When the target differs from the session's own harness, **Include** lets you carry over all messages or just the last 100 / 50 / 20 / 10.
 5. Click **Open in Terminal** (or press `Enter`).
 
 **Delete** (top right, or `⌘⌫`) permanently removes a session from its own harness's history after a confirmation.
-Claude/Pi/Copilot-CLI sessions are removed from disk (only if the file is inside that harness's store); Codex and OpenCode are deleted through their own CLIs so their bookkeeping stays consistent. VS Code chats can't be deleted from Relay (VS Code keeps its own index of them).
+Claude/Pi/Copilot-CLI sessions are removed from disk (only if the file is inside that harness's store); Codex and OpenCode are deleted through their own CLIs so their bookkeeping stays consistent. VS Code chats can't be deleted from Handoff (VS Code keeps its own index of them).
 
 Choosing a different harness creates a *new* native session for the target from the
 conversation's user/assistant text and opens it. The original is never modified.

@@ -99,7 +99,7 @@ function renderList() {
 /* ---------- detail ---------- */
 async function select(s, { scroll = false } = {}) {
   state.selected = s;
-  state.target = s.harness === "vscode" ? (localStorage.getItem("relay.vscodeTarget") || "claude") : s.harness;
+  state.target = s.harness === "vscode" ? (localStorage.getItem("handoff.vscodeTarget") || "claude") : s.harness;
   hideStatus();
   $("empty").hidden = true;
   $("detail").hidden = false;
@@ -252,12 +252,12 @@ async function init() {
   state.terminals = terms;
   const sel = $("terminal");
   sel.innerHTML = terms.map((t) => `<option value="${t.id}">${t.name}</option>`).join("");
-  sel.value = localStorage.getItem("relay.terminal") || terms[0]?.id || "terminal";
+  sel.value = localStorage.getItem("handoff.terminal") || terms[0]?.id || "terminal";
   if (!sel.value) sel.value = terms[0]?.id;
   sel.hidden = terms.length < 2;
-  sel.onchange = () => localStorage.setItem("relay.terminal", sel.value);
-  $("scope").value = localStorage.getItem("relay.scope") || "all";
-  $("scope").onchange = () => { localStorage.setItem("relay.scope", $("scope").value); renderTargets(); };
+  sel.onchange = () => localStorage.setItem("handoff.terminal", sel.value);
+  $("scope").value = localStorage.getItem("handoff.scope") || "all";
+  $("scope").onchange = () => { localStorage.setItem("handoff.scope", $("scope").value); renderTargets(); };
   await loadSessions();
 }
 
@@ -278,7 +278,7 @@ $("targets").addEventListener("click", (e) => {
   const b = e.target.closest(".target");
   if (!b || b.disabled) return;
   state.target = b.dataset.h; hideStatus();
-  if (state.selected?.harness === "vscode" && b.dataset.h !== "vscode") localStorage.setItem("relay.vscodeTarget", b.dataset.h);
+  if (state.selected?.harness === "vscode" && b.dataset.h !== "vscode") localStorage.setItem("handoff.vscodeTarget", b.dataset.h);
   renderTargets();
 });
 $("search").addEventListener("input", (e) => { state.query = e.target.value; renderList(); });

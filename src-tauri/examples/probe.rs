@@ -1,5 +1,5 @@
-use relay_lib::model::*;
-use relay_lib::providers::{self, Ctx};
+use handoff_lib::model::*;
+use handoff_lib::providers::{self, Ctx};
 use std::time::Instant;
 
 fn main() {
@@ -32,7 +32,7 @@ fn main() {
         Some("launch") => {
             // launch <cwd> <proof-file>
             let argv = vec!["sh".to_string(), "-c".into(), format!("pwd > {}; echo $PATH >> {}; which claude codex pi opencode >> {}", args[2], args[2], args[2])];
-            relay_lib::launch::open_in_terminal(&ctx, "terminal", &args[1], &argv, "Relay launch test").unwrap();
+            handoff_lib::launch::open_in_terminal(&ctx, "terminal", &args[1], &argv, "Handoff launch test").unwrap();
             println!("launched");
         }
         Some("synth") => {

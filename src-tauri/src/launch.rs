@@ -61,7 +61,7 @@ pub fn open_in_vscode(ctx: &Ctx, session_file: &str, folder: &str) -> Result<(),
 }
 
 pub fn open_in_terminal(ctx: &Ctx, terminal: &str, cwd: &str, argv: &[String], label: &str) -> Result<(), String> {
-    let dir = home_dir().join("Library/Caches/Relay");
+    let dir = home_dir().join("Library/Caches/Handoff");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     // sweep stale scripts from crashed launches
     if let Ok(rd) = std::fs::read_dir(&dir) {

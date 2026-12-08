@@ -139,7 +139,7 @@ pub fn write(p: &Paths, cwd: &str, turns: &[Turn]) -> Result<Session, String> {
         let mut rec = json!({
             "parentUuid": parent, "isSidechain": false, "type": t.role, "uuid": uuid,
             "timestamp": rfc3339(now + i as i64 + 1), "userType": "external",
-            "entrypoint": "cli", "cwd": cwd, "sessionId": id, "version": "relay",
+            "entrypoint": "cli", "cwd": cwd, "sessionId": id, "version": "handoff",
         });
         if t.role == "user" {
             rec["message"] = json!({"role":"user","content":t.text});

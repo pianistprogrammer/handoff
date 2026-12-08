@@ -44,7 +44,7 @@ impl Harness {
         }
     }
 
-    /// Whether Relay can write a native session for this harness
+    /// Whether Handoff can write a native session for this harness
     /// (i.e. whether it can be the *target* of a hand-off).
     pub fn can_receive(self) -> bool {
         !matches!(self, Harness::Copilot | Harness::VsCode)

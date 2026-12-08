@@ -1,15 +1,15 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Relay",
+  "productName": "Handoff",
   "version": "0.1.0",
-  "identifier": "com.relay.sessions",
+  "identifier": "com.handoff.sessions",
   "build": {
     "frontendDist": "../ui"
   },
   "app": {
     "windows": [
       {
-        "title": "Relay",
+        "title": "Handoff",
         "width": 1120,
         "height": 740,
         "minWidth": 880,

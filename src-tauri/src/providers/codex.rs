@@ -130,8 +130,8 @@ pub fn write(p: &Paths, cwd: &str, turns: &[Turn]) -> Result<Session, String> {
     };
     push(json!({
         "timestamp": rfc3339(now), "type": "session_meta",
-        "payload": {"id": id, "timestamp": rfc3339(now), "cwd": cwd, "originator": "relay",
-                    "cli_version": "relay", "source": "cli", "thread_source": "user",
+        "payload": {"id": id, "timestamp": rfc3339(now), "cwd": cwd, "originator": "handoff",
+                    "cli_version": "handoff", "source": "cli", "thread_source": "user",
                     "model_provider": "openai"}
     }));
     for (i, t) in turns.iter().enumerate() {

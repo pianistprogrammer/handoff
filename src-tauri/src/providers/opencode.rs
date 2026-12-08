@@ -208,7 +208,7 @@ pub fn write(ctx: &Ctx, cwd: &str, turns: &[Turn]) -> Result<Session, String> {
     let now = now_ms();
     let sid = oc_id("ses", true, now);
     let (first, _) = crate::providers::user_previews(turns);
-    let title = if first.is_empty() { "Continued with Relay".to_string() } else { first.chars().take(80).collect() };
+    let title = if first.is_empty() { "Continued with Handoff".to_string() } else { first.chars().take(80).collect() };
     let updated = now + turns.len() as i64;
     let mut messages = Vec::new();
     for (i, t) in turns.iter().enumerate() {
@@ -219,7 +219,7 @@ pub fn write(ctx: &Ctx, cwd: &str, turns: &[Turn]) -> Result<Session, String> {
                 json!({"id":mid,"type":"user","text":t.text,"time":{"created":at}})
             } else {
                 json!({"id":mid,"type":"assistant","agent":"build",
-                    "model":{"providerID":"relay","id":"converted-transcript"},
+                    "model":{"providerID":"handoff","id":"converted-transcript"},
                     "content":[{"type":"text","text":t.text}],
                     "time":{"created":at,"completed":at}})
             };
@@ -228,7 +228,7 @@ pub fn write(ctx: &Ctx, cwd: &str, turns: &[Turn]) -> Result<Session, String> {
             let pid = oc_id("prt", false, at);
             let info = if t.role == "user" {
                 json!({"id":mid,"sessionID":sid,"role":"user","time":{"created":at},"agent":"build",
-                    "model":{"providerID":"relay","modelID":"converted-transcript"}})
+                    "model":{"providerID":"handoff","modelID":"converted-transcript"}})
             } else {
                 let parent = messages
                     .last()
@@ -236,7 +236,7 @@ pub fn write(ctx: &Ctx, cwd: &str, turns: &[Turn]) -> Result<Session, String> {
                     .unwrap_or(&mid)
                     .to_string();
                 json!({"id":mid,"sessionID":sid,"role":"assistant","time":{"created":at},"parentID":parent,
-                    "modelID":"converted-transcript","providerID":"relay","mode":"build","agent":"build",
+                    "modelID":"converted-transcript","providerID":"handoff","mode":"build","agent":"build",
                     "path":{"cwd":dir,"root":dir},"cost":0,
                     "tokens":{"input":0,"output":0,"reasoning":0,"cache":{"read":0,"write":0}}})
             };
@@ -244,14 +244,14 @@ pub fn write(ctx: &Ctx, cwd: &str, turns: &[Turn]) -> Result<Session, String> {
         }
     }
     let info = if major >= 2 {
-        json!({"id":sid,"projectID":"relay","title":title,"location":{"directory":dir},
+        json!({"id":sid,"projectID":"handoff","title":title,"location":{"directory":dir},
             "time":{"created":now,"updated":updated},"cost":0,
             "tokens":{"input":0,"output":0,"reasoning":0,"cache":{"read":0,"write":0}}})
     } else {
-        json!({"id":sid,"slug":format!("relay-{}",random_hex(4)),"projectID":"relay","directory":dir,
-            "title":title,"version":"relay","time":{"created":now,"updated":updated}})
+        json!({"id":sid,"slug":format!("handoff-{}",random_hex(4)),"projectID":"handoff","directory":dir,
+            "title":title,"version":"handoff","time":{"created":now,"updated":updated}})
     };
-    let file = std::env::temp_dir().join(format!("relay-opencode-{}.json", random_hex(6)));
+    let file = std::env::temp_dir().join(format!("handoff-opencode-{}.json", random_hex(6)));
     std::fs::write(&file, json!({"info":info,"messages":messages}).to_string()).map_err(|e| e.to_string())?;
     let f = file.to_string_lossy().to_string();
     let args: Vec<&str> = if major >= 2 { vec!["session", "import", &f] } else { vec!["import", &f] };

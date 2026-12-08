@@ -1,7 +1,7 @@
-use relay_lib::model::*;
-use relay_lib::paths::Paths;
-use relay_lib::providers::{self, claude, codex, pi};
-use relay_lib::{launch, util};
+use handoff_lib::model::*;
+use handoff_lib::paths::Paths;
+use handoff_lib::providers::{self, claude, codex, pi};
+use handoff_lib::{launch, util};
 
 fn sample() -> Vec<Turn> {
     vec![
@@ -140,7 +140,7 @@ fn launch_script_is_safe_for_awkward_paths() {
     assert!(s.contains("'pi' '--session' '/a b/it'\\''s.jsonl'"));
     assert!(s.trim_end().ends_with("exec zsh -l"));
     // sh syntax check of the quoting
-    let f = std::env::temp_dir().join("relay-syntax.sh");
+    let f = std::env::temp_dir().join("handoff-syntax.sh");
     std::fs::write(&f, s.replace("#!/bin/zsh -il", "#!/bin/sh").replace("exec zsh -l", "true")).unwrap();
     let out = std::process::Command::new("/bin/sh").arg("-n").arg(&f).output().unwrap();
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
@@ -264,7 +264,7 @@ fn copilot_delete_removes_folder_and_index_rows() {
 
 #[test]
 fn vscode_patch_log_is_replayed_into_a_transcript() {
-    use relay_lib::providers::vscode;
+    use handoff_lib::providers::vscode;
     let tmp = tempfile::tempdir().unwrap();
     let p = Paths::under(tmp.path());
     let ws = p.vscode.join("Code/User/workspaceStorage/abc123");
