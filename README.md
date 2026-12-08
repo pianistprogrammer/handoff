@@ -41,7 +41,7 @@ npm install
 cd src-tauri && cargo test                       # round-trip tests for every file-based writer
 cargo run --example probe -- list 20             # discover sessions from the CLI
 cargo run --example probe -- handoff claude <id-prefix> codex
-cd .. && npx tauri build --bundles app           # -> src-tauri/target/release/bundle/macos/Relay.app
+cd .. && ./scripts/install.sh                      # build + install to ~/Applications (no duplicate in Spotlight)
 ```
 
 Overrides: `CLAUDE_HOME`, `CODEX_HOME`, `PI_CODING_AGENT_DIR`, `OPENCODE_DATA_HOME`, `COPILOT_HOME`.
