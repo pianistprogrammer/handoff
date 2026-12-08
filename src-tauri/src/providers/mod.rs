@@ -3,6 +3,7 @@ pub mod codex;
 pub mod copilot;
 pub mod opencode;
 pub mod pi;
+pub mod vscode;
 
 use crate::model::*;
 use crate::paths::Paths;
@@ -30,6 +31,9 @@ impl Ctx {
     }
 
     pub fn installed(&self, h: Harness) -> bool {
+        if h == Harness::VsCode {
+            return vscode::app_installed();
+        }
         find_in_path(h.binary(), &self.path_env).is_some()
     }
 }
@@ -114,6 +118,7 @@ pub fn discover_all(paths: &Paths) -> Vec<Session> {
     jobs.extend(claude::discover(paths).into_iter().map(|f| (Harness::Claude, f)));
     jobs.extend(codex::discover(paths).into_iter().map(|f| (Harness::Codex, f)));
     jobs.extend(pi::discover(paths).into_iter().map(|f| (Harness::Pi, f)));
+    jobs.extend(vscode::discover(paths).into_iter().map(|f| (Harness::VsCode, f)));
 
     let threads = 8usize;
     let chunk = jobs.len().div_ceil(threads).max(1);
@@ -127,6 +132,7 @@ pub fn discover_all(paths: &Paths) -> Vec<Session> {
                             Harness::Claude => claude::parse(f),
                             Harness::Codex => codex::parse(f),
                             Harness::Pi => pi::parse(f),
+                            Harness::VsCode => vscode::parse(f),
                             _ => None,
                         })
                         .collect::<Vec<_>>()
@@ -173,6 +179,7 @@ pub fn transcript(ctx: &Ctx, s: &Session) -> Result<Vec<Turn>, String> {
         Harness::Codex => codex::transcript(&s.file).map_err(|e| e.to_string()),
         Harness::Pi => pi::transcript(&s.file).map_err(|e| e.to_string()),
         Harness::Copilot => copilot::transcript(&s.file).map_err(|e| e.to_string()),
+        Harness::VsCode => vscode::transcript(&s.file).map_err(|e| e.to_string()),
         Harness::OpenCode => opencode::transcript(&ctx.paths, &s.id),
     }?;
     Ok(normalize(r))
@@ -185,6 +192,7 @@ pub fn write(ctx: &Ctx, target: Harness, cwd: &str, turns: &[Turn]) -> Result<Se
         Harness::Pi => pi::write(&ctx.paths, cwd, turns),
         Harness::OpenCode => opencode::write(ctx, cwd, turns),
         Harness::Copilot => Err("Copilot can't receive sessions yet (it can still be a source)".into()),
+        Harness::VsCode => Err("VS Code can't receive sessions (it is a source only)".into()),
     }
 }
 
@@ -195,6 +203,7 @@ pub fn resume_argv(s: &Session) -> Vec<String> {
         Harness::Pi => pi::resume_argv(s),
         Harness::OpenCode => opencode::resume_argv(s),
         Harness::Copilot => copilot::resume_argv(s),
+        Harness::VsCode => vec![], // opened as a workspace in the editor, see launch::open_in_vscode
     }
 }
 
@@ -290,5 +299,6 @@ pub fn delete(ctx: &Ctx, s: &Session) -> Result<(), String> {
             Ok(())
         }
         Harness::Copilot => copilot::delete(p, s),
+        Harness::VsCode => Err("VS Code keeps an index of its chats; delete this one from VS Code's own Chat history".into()),
     }
 }

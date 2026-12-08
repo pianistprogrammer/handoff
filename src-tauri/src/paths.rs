@@ -10,6 +10,7 @@ pub struct Paths {
     pub pi: PathBuf,       // ~/.pi/agent
     pub opencode: PathBuf, // ~/.local/share/opencode
     pub copilot: PathBuf,  // ~/.copilot
+    pub vscode: PathBuf,   // ~/Library/Application Support (holds "Code" and "Code - Insiders")
 }
 
 impl Paths {
@@ -29,6 +30,7 @@ impl Paths {
             pi: env("PI_CODING_AGENT_DIR", home.join(".pi/agent")),
             opencode,
             copilot: env("COPILOT_HOME", home.join(".copilot")),
+            vscode: env("VSCODE_SUPPORT_HOME", home.join("Library/Application Support")),
         }
     }
 
@@ -39,6 +41,7 @@ impl Paths {
             pi: root.join(".pi/agent"),
             opencode: root.join("opencode"),
             copilot: root.join(".copilot"),
+            vscode: root.join("Library/Application Support"),
         }
     }
 }

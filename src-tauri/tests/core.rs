@@ -261,3 +261,67 @@ fn copilot_delete_removes_folder_and_index_rows() {
     let t: i64 = c.query_row("SELECT count(*) FROM turns", [], |r| r.get(0)).unwrap();
     assert_eq!((n, t), (1, 1));
 }
+
+#[test]
+fn vscode_patch_log_is_replayed_into_a_transcript() {
+    use relay_lib::providers::vscode;
+    let tmp = tempfile::tempdir().unwrap();
+    let p = Paths::under(tmp.path());
+    let ws = p.vscode.join("Code/User/workspaceStorage/abc123");
+    let chats = ws.join("chatSessions");
+    std::fs::create_dir_all(&chats).unwrap();
+    let folder = tmp.path().join("My Proj");
+    std::fs::create_dir_all(&folder).unwrap();
+    let url = format!("file://{}", folder.to_string_lossy().replace(' ', "%20"));
+    std::fs::write(ws.join("workspace.json"), serde_json::json!({ "folder": url }).to_string()).unwrap();
+
+    let big = "x".repeat(200_000); // a huge tool-result patch that must be skipped unparsed
+    let lines = vec![
+        serde_json::json!({"kind":0,"v":{"version":3,"sessionId":"s1","requests":[],"pendingRequests":[]}}),
+        serde_json::json!({"kind":1,"k":["customTitle"],"v":"Fix the colors"}),
+        serde_json::json!({"kind":2,"k":["requests"],"v":[{"requestId":"r1","message":{"text":"make it blue","parts":[]},"response":[]}]}),
+        serde_json::json!({"kind":2,"k":["requests",0,"response"],"v":[{"value":"I'll update "},{"kind":"inlineReference","inlineReference":{"name":"theme.css"}},{"value":" now."}]}),
+        serde_json::json!({"kind":2,"k":["requests",0,"response"],"v":[{"kind":"thinking","value":"hmm"},{"kind":"toolInvocationSerialized","toolId":"x"},{"value":"Done: all blue."}]}),
+        serde_json::json!({"kind":1,"k":["requests",0,"result"],"v":{"metadata":{"blob":big}}}),
+        // second request is pushed, then its response is replaced via truncate (i) + push
+        serde_json::json!({"kind":2,"k":["requests"],"v":[{"requestId":"r2","message":{"text":"and the buttons"},"response":[]}]}),
+        serde_json::json!({"kind":2,"k":["requests",1,"response"],"v":[{"value":"draft"}]}),
+        serde_json::json!({"kind":2,"k":["requests",1,"response"],"i":0,"v":[{"value":"Buttons are blue too."}]}),
+        serde_json::json!({"kind":2,"k":["pendingRequests"],"i":0}),
+    ];
+    let file = chats.join("s1.jsonl");
+    std::fs::write(&file, lines.iter().map(|l| l.to_string()).collect::<Vec<_>>().join("\n")).unwrap();
+    // an empty chat must not be listed
+    std::fs::write(chats.join("empty.jsonl"), lines[0].to_string()).unwrap();
+
+    let found = vscode::discover(&p);
+    assert_eq!(found.len(), 2);
+    let sessions: Vec<_> = found.iter().filter_map(|f| vscode::parse(f)).collect();
+    assert_eq!(sessions.len(), 1, "empty chats are hidden");
+    let s = &sessions[0];
+    assert_eq!(s.harness, Harness::VsCode);
+    assert_eq!(s.id, "s1");
+    assert_eq!(s.title, "Fix the colors");
+    assert_eq!(s.launch_cwd, folder.to_string_lossy());
+
+    let t = vscode::transcript(&s.file).unwrap();
+    let texts: Vec<_> = t.iter().map(|x| (x.role.as_str(), x.text.as_str())).collect();
+    assert_eq!(texts, [
+        ("user", "make it blue"),
+        ("assistant", "I'll update `theme.css` now.\n\nDone: all blue."),
+        ("user", "and the buttons"),
+        ("assistant", "Buttons are blue too."),
+    ]);
+
+    // and it can be handed to another harness
+    let ctx = providers::Ctx { paths: p.clone(), path_env: "/usr/bin:/bin".into() };
+    let r = providers::hand_off(&ctx, s, Harness::Claude, None).unwrap();
+    assert!(r.converted && r.turns == 4);
+    assert!(providers::hand_off(&ctx, s, Harness::VsCode, None).unwrap().converted == false);
+}
+
+#[test]
+fn percent_decoding() {
+    assert_eq!(util::percent_decode("/Users/a%20b/c%C3%A9"), "/Users/a b/cé");
+    assert_eq!(util::percent_decode("100%"), "100%");
+}

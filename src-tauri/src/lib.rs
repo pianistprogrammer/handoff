@@ -83,6 +83,11 @@ async fn load_preview(session: Session) -> Result<Preview, String> {
 async fn continue_session(session: Session, target: Harness, terminal: String, last_n: Option<usize>) -> Result<Outcome, String> {
     blocking(move || {
         let c = ctx();
+        if session.harness == Harness::VsCode && target == Harness::VsCode {
+            let folder = util::existing_dir(&session.launch_cwd).unwrap_or_default();
+            launch::open_in_vscode(c, &session.file, &folder)?;
+            return Ok(Outcome { command: format!("open -a \"{}\" {}", providers::vscode::app_name(&session.file), util::shell_quote(&folder)), converted: false, turns: 0, target });
+        }
         if !c.installed(target) {
             return Err(format!("{} isn't installed (`{}` not found on PATH)", target.name(), target.binary()));
         }

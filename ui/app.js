@@ -6,8 +6,9 @@ const HARNESS = {
   pi:       { name: "Pi",          letter: "π" },
   opencode: { name: "OpenCode",    letter: "O" },
   copilot:  { name: "Copilot",     letter: "G" },
+  vscode:   { name: "VS Code Copilot", letter: "V" },
 };
-const ORDER = ["claude", "codex", "pi", "opencode", "copilot"];
+const ORDER = ["claude", "codex", "pi", "opencode", "copilot", "vscode"];
 
 const $ = (id) => document.getElementById(id);
 const state = {
@@ -98,7 +99,7 @@ function renderList() {
 /* ---------- detail ---------- */
 async function select(s, { scroll = false } = {}) {
   state.selected = s;
-  state.target = s.harness;
+  state.target = s.harness === "vscode" ? (localStorage.getItem("relay.vscodeTarget") || "claude") : s.harness;
   hideStatus();
   $("empty").hidden = true;
   $("detail").hidden = false;
@@ -140,14 +141,16 @@ function renderTargets() {
     const i = state.info[h] || { installed: false, can_receive: true };
     const isSrc = h === s.harness;
     const usable = i.installed && (isSrc || i.can_receive);
-    const why = !i.installed ? `${HARNESS[h].name} isn't installed` : (!isSrc && !i.can_receive) ? `${HARNESS[h].name} can't receive sessions yet` : "";
+    const why = !i.installed ? `${HARNESS[h].name} isn't installed` : (!isSrc && !i.can_receive) ? `${HARNESS[h].name} can't receive sessions` : "";
     return `<button class="target h-${h} ${state.target === h ? "on" : ""}" data-h="${h}" ${usable ? "" : "disabled"} title="${esc(why)}">
       <span class="dot"></span>${HARNESS[h].name}${isSrc ? ` <span class="src">current</span>` : ""}</button>`;
   }).join("");
   const t = HARNESS[state.target].name;
   const n = s.msgCount;
   $("note").textContent = state.target === s.harness
-    ? `Resumes this ${t} session where you left off.`
+    ? (s.harness === "vscode"
+        ? "Opens this workspace in VS Code — the chat is in its Chat history."
+        : `Resumes this ${t} session where you left off.`)
     : `Creates a new ${t} session${n ? ` from ${n} messages` : ""} and opens it. The original stays untouched.`;
   const lim = scopeN();
   if (state.target !== s.harness && n && lim && lim < n) {
@@ -155,7 +158,8 @@ function renderTargets() {
   }
   const converting = state.target !== s.harness;
   $("scope-wrap").hidden = !converting;
-  $("go").textContent = state.busy ? "Opening…" : "Open in Terminal";
+  $("go").textContent = state.busy ? "Opening…" : (state.target === "vscode" ? "Open in VS Code" : "Open in Terminal");
+  $("delete").hidden = s.harness === "vscode"; // VS Code keeps its own chat index
   $("go").disabled = state.busy || !(state.info[state.target]?.installed);
 }
 
@@ -175,7 +179,7 @@ async function go() {
     const terminal = $("terminal").value || "terminal";
     const o = await invoke("continue_session", { session: s, target: state.target, terminal, lastN: scopeN() });
     const copy = `<button id="copy">Copy command</button>`;
-    showStatus(`✓ Opened in ${HARNESS[o.target].name}${o.converted ? ` (${o.turns} messages carried over)` : ""}. ${copy}`, "ok");
+    showStatus(`✓ Opened in ${o.target === "vscode" ? "VS Code" : HARNESS[o.target].name}${o.converted ? ` (${o.turns} messages carried over)` : ""}. ${copy}`, "ok");
     $("copy").onclick = async () => { await navigator.clipboard.writeText(o.command); $("copy").textContent = "Copied"; };
     // The converted session now exists on disk: refresh so it shows up in the list.
     if (o.converted) setTimeout(() => loadSessions({ keepSelection: true }), 600);
@@ -273,7 +277,9 @@ $("chips").addEventListener("click", (e) => {
 $("targets").addEventListener("click", (e) => {
   const b = e.target.closest(".target");
   if (!b || b.disabled) return;
-  state.target = b.dataset.h; hideStatus(); renderTargets();
+  state.target = b.dataset.h; hideStatus();
+  if (state.selected?.harness === "vscode" && b.dataset.h !== "vscode") localStorage.setItem("relay.vscodeTarget", b.dataset.h);
+  renderTargets();
 });
 $("search").addEventListener("input", (e) => { state.query = e.target.value; renderList(); });
 $("go").addEventListener("click", go);
@@ -282,7 +288,7 @@ window.addEventListener("focus", () => { if (!state.busy) loadSessions({ keepSel
 
 document.addEventListener("keydown", (e) => {
   if (!$("modal").hidden) { if (e.key === "Escape") { e.preventDefault(); closeModal(false); } return; }
-  if (e.key === "Backspace" && e.metaKey && state.selected) { e.preventDefault(); removeSelected(); return; }
+  if (e.key === "Backspace" && e.metaKey && state.selected && state.selected.harness !== "vscode") { e.preventDefault(); removeSelected(); return; }
   const inSearch = document.activeElement === $("search");
   if (e.key === "/" && !inSearch) { e.preventDefault(); $("search").focus(); return; }
   if (e.key === "Escape") { if (inSearch || state.query) { $("search").value = ""; state.query = ""; renderList(); $("search").blur(); } return; }

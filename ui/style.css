@@ -3,7 +3,7 @@
   --text: #1c1c1e; --muted: #6e6e73; --faint: #9a9aa0;
   --accent: #2f6df6; --accent-text: #fff; --danger: #d92d20; --ok: #1a8f4c;
   --sel: #e6eefe; --user-bg: #eef3ff;
-  --claude: #d97757; --codex: #10a37f; --pi: #8b5cf6; --opencode: #2b8cf0; --copilot: #db61a2;
+  --vscode: #14a3b8; --claude: #d97757; --codex: #10a37f; --pi: #8b5cf6; --opencode: #2b8cf0; --copilot: #db61a2;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -63,7 +63,7 @@ body {
   display: inline-flex; align-items: center; justify-content: center; flex: none; margin-top: 1px;
 }
 .h-claude { --c: var(--claude); } .h-codex { --c: var(--codex); } .h-pi { --c: var(--pi); }
-.h-opencode { --c: var(--opencode); } .h-copilot { --c: var(--copilot); }
+.h-opencode { --c: var(--opencode); } .h-copilot { --c: var(--copilot); } .h-vscode { --c: var(--vscode); }
 .badge { background: var(--c); } .dot { background: var(--c); }
 
 /* main */
@@ -116,6 +116,7 @@ h1 { font-size: 18px; margin: 0; font-weight: 650; line-height: 1.3; word-break:
 
 /* delete + scope + modal */
 .d-title-row h1 { flex: 1; }
+.del-btn[hidden] { display: none; }
 .del-btn { border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 8px; padding: 4px 11px; font: inherit; cursor: pointer; flex: none; }
 .del-btn:hover { color: var(--danger); border-color: var(--danger); }
 .scope-wrap { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }

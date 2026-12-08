@@ -369,3 +369,25 @@ pub fn run_cmd(
     let _ = std::fs::remove_file(&ep);
     Ok((code, out, err))
 }
+
+pub fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() + 0 && i + 2 <= b.len() - 1 {
+            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).to_string()
+}
+
+pub fn basename(p: &str) -> String {
+    p.trim_end_matches('/').rsplit('/').next().unwrap_or(p).to_string()
+}

@@ -46,6 +46,20 @@ pub fn script_body(cwd: &str, argv: &[String], label: &str) -> String {
     s
 }
 
+/// Open the workspace a VS Code chat belongs to; the chat is in that window's Chat history.
+pub fn open_in_vscode(ctx: &Ctx, session_file: &str, folder: &str) -> Result<(), String> {
+    let app = crate::providers::vscode::app_name(session_file);
+    let mut args = vec!["-a", app];
+    if !folder.is_empty() {
+        args.push(folder);
+    }
+    let (code, _, err) = run_cmd(Path::new("/usr/bin/open"), &args, None, &ctx.path_env, std::time::Duration::from_secs(15))?;
+    if code != 0 {
+        return Err(format!("could not open {app}: {}", err.trim()));
+    }
+    Ok(())
+}
+
 pub fn open_in_terminal(ctx: &Ctx, terminal: &str, cwd: &str, argv: &[String], label: &str) -> Result<(), String> {
     let dir = home_dir().join("Library/Caches/Relay");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;

@@ -8,15 +8,17 @@ pub enum Harness {
     Pi,
     OpenCode,
     Copilot,
+    VsCode,
 }
 
 impl Harness {
-    pub const ALL: [Harness; 5] = [
+    pub const ALL: [Harness; 6] = [
         Harness::Claude,
         Harness::Codex,
         Harness::Pi,
         Harness::OpenCode,
         Harness::Copilot,
+        Harness::VsCode,
     ];
 
     pub fn name(self) -> &'static str {
@@ -26,6 +28,7 @@ impl Harness {
             Harness::Pi => "Pi",
             Harness::OpenCode => "OpenCode",
             Harness::Copilot => "Copilot",
+            Harness::VsCode => "VS Code Copilot",
         }
     }
 
@@ -37,13 +40,14 @@ impl Harness {
             Harness::Pi => "pi",
             Harness::OpenCode => "opencode",
             Harness::Copilot => "copilot",
+            Harness::VsCode => "code",
         }
     }
 
     /// Whether Relay can write a native session for this harness
     /// (i.e. whether it can be the *target* of a hand-off).
     pub fn can_receive(self) -> bool {
-        !matches!(self, Harness::Copilot)
+        !matches!(self, Harness::Copilot | Harness::VsCode)
     }
 }
 

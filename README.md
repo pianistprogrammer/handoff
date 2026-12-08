@@ -3,7 +3,9 @@
 Pick a coding-agent session from **any** harness, choose which harness to continue it in,
 and Relay opens a terminal with it resumed. Nothing else.
 
-Supported harnesses: Claude Code, Codex, Pi, OpenCode, Copilot (Copilot is a source only for now).
+Supported harnesses: Claude Code, Codex, Pi, OpenCode, Copilot CLI, and VS Code Copilot Chat (VS Code + Insiders).
+Copilot CLI and VS Code chats are *sources only*: you can hand them to the other tools, but nothing can be handed back to them.
+For a VS Code chat, "continue in VS Code" opens its workspace (the chat is in VS Code's Chat history).
 
 ## Use
 
@@ -14,7 +16,7 @@ Supported harnesses: Claude Code, Codex, Pi, OpenCode, Copilot (Copilot is a sou
 5. Click **Open in Terminal** (or press `Enter`).
 
 **Delete** (top right, or `⌘⌫`) permanently removes a session from its own harness's history after a confirmation.
-Claude/Pi/Copilot sessions are removed from disk (only if the file is inside that harness's store); Codex and OpenCode are deleted through their own CLIs so their bookkeeping stays consistent.
+Claude/Pi/Copilot-CLI sessions are removed from disk (only if the file is inside that harness's store); Codex and OpenCode are deleted through their own CLIs so their bookkeeping stays consistent. VS Code chats can't be deleted from Relay (VS Code keeps its own index of them).
 
 Choosing a different harness creates a *new* native session for the target from the
 conversation's user/assistant text and opens it. The original is never modified.
@@ -32,7 +34,7 @@ Tool calls, thinking blocks and file snapshots are not carried over — only the
 
 Storage it reads/writes: `~/.claude/projects`, `~/.codex/sessions`, `~/.pi/agent/sessions`,
 `~/.local/share/opencode/opencode.db` (read-only; writes go through `opencode session import`),
-`~/.copilot/session-state`. Sub-agent runs (Pi `parentSession`, Codex/OpenCode children, Claude `subagents/`) are hidden.
+`~/.copilot/session-state`, and VS Code's `…/Code*/User/workspaceStorage/*/chatSessions` (an append-only patch log, replayed on demand; listing reads only the first lines, so 700 MB of history still scans in ~1s). Sub-agent runs (Pi `parentSession`, Codex/OpenCode children, Claude `subagents/`) are hidden.
 
 ## Develop
 

@@ -20,6 +20,15 @@ fn main() {
                 println!("{:?} {} | {} | {} | {}", s.harness, &s.id[..8.min(s.id.len())], s.launch_cwd, s.updated_ms, s.title);
             }
         }
+        Some("turns") => {
+            // turns <harness> <id-prefix>   (read-only: prints counts and timing, no content)
+            let h: Harness = serde_json::from_str(&format!("\"{}\"", args[1])).unwrap();
+            let s = all.iter().find(|s| s.harness == h && s.id.starts_with(&args[2])).expect("no such session");
+            let t = Instant::now();
+            let turns = providers::transcript(&ctx, s).unwrap();
+            let users = turns.iter().filter(|t| t.role == "user").count();
+            println!("{} turns ({} user) in {:?}; file {} MB", turns.len(), users, t.elapsed(), std::fs::metadata(&s.file).map(|m| m.len() / 1_000_000).unwrap_or(0));
+        }
         Some("launch") => {
             // launch <cwd> <proof-file>
             let argv = vec!["sh".to_string(), "-c".into(), format!("pwd > {}; echo $PATH >> {}; which claude codex pi opencode >> {}", args[2], args[2], args[2])];
