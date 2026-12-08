@@ -171,3 +171,8 @@ h1 { font-size: 18px; margin: 0; font-weight: 650; line-height: 1.3; word-break:
 .s-file { color: var(--faint); font-size: 11px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .btn.primary:disabled { opacity: .45; cursor: default; }
+
+/* header buttons: larger, easier to hit; the gear glyph is drawn small so it gets more size */
+.head-btns .icon-btn { width: 34px; height: 34px; }
+#refresh { font-size: 20px; }
+#settings-btn { font-size: 24px; line-height: 1; }
