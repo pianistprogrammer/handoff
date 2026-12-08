@@ -8,6 +8,7 @@ BUILT="src-tauri/target/release/bundle/macos/Handoff.app"
 pkill -x handoff 2>/dev/null || true
 mkdir -p "$HOME/Applications"
 rm -rf "$HOME/Applications/Handoff.app"
+codesign --force --deep --sign - "$BUILT"
 cp -R "$BUILT" "$HOME/Applications/"
 rm -rf "$BUILT"
 open "$HOME/Applications/Handoff.app"

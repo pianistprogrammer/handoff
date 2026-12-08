@@ -51,3 +51,10 @@ Overrides: `CLAUDE_HOME`, `CODEX_HOME`, `PI_CODING_AGENT_DIR`, `OPENCODE_DATA_HO
 ## Not done yet (sugar)
 
 Copilot as a target, Ghostty/Warp launchers, a `--dangerous` toggle.
+
+## Sharing
+
+`./scripts/package.sh` builds `dist/Handoff-arm64.zip` (Apple Silicon only): personal paths stripped from the
+binary, valid ad-hoc signature. It is **not notarized**, so on another Mac the first launch needs
+right-click → Open (or `xattr -dr com.apple.quarantine Handoff.app`). The other person needs at least one
+of the supported CLIs installed (`claude`, `codex`, `pi`, `opencode`, `copilot`) and Terminal.app or iTerm.
